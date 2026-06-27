@@ -1,0 +1,69 @@
+Viewed index.html:1-67
+Viewed main.js:1-293
+
+Chào bạn, để dữ liệu từ Vòng Quay May Mắn có thể tự động gửi về Google Sheets, bạn cần sử dụng **Google Apps Script** để làm cầu nối. 
+
+Hiện tại trong file `js/main.js` (dòng 1), biến `GOOGLE_SCRIPT_URL` đang được gán bằng link trực tiếp của Google Sheet (`https://docs.google.com/spreadsheets/...`). Điều này sẽ không hoạt động vì bạn không thể gửi (POST) dữ liệu thẳng vào URL của Sheet. Thay vào đó, bạn phải tạo một "Web App" từ Apps Script.
+
+Dưới đây là hướng dẫn từng bước để bạn thiết lập và cập nhật lại code:
+
+### Bước 1: Thêm mã Google Apps Script vào Google Sheet
+1. Mở file Google Sheet của bạn (file bạn muốn lưu kết quả).
+2. Trên thanh menu, chọn **Tiện ích mở rộng** (Extensions) > **Apps Script**.
+3. Một cửa sổ code mới sẽ mở ra. Hãy xóa hết code có sẵn và dán đoạn code sau vào:
+
+```javascript
+function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  
+  try {
+    // Phân tích dữ liệu JSON gửi từ website của bạn
+    var data = JSON.parse(e.postData.contents);
+    
+    // Thêm một dòng mới vào sheet
+    // Dữ liệu sẽ lưu theo thứ tự cột: Thời gian, Họ và tên, Số điện thoại, Địa chỉ, Phần thưởng
+    sheet.appendRow([
+      new Date(),       // Cột A: Thời gian quay
+      data.name,        // Cột B: Họ tên
+      data.phone,       // Cột C: Số điện thoại
+      data.address,     // Cột D: Địa chỉ
+      data.prize        // Cột E: Phần thưởng
+    ]);
+    
+    return ContentService.createTextOutput("Success").setMimeType(ContentService.MimeType.TEXT);
+  } catch(error) {
+    return ContentService.createTextOutput("Error: " + error.toString()).setMimeType(ContentService.MimeType.TEXT);
+  }
+}
+```
+4. Nhấn biểu tượng 💾 **Lưu** (Save project).
+
+### Bước 2: Triển khai (Deploy) làm Ứng dụng Web
+1. Ở góc trên cùng bên phải màn hình Apps Script, nhấn nút **Triển khai** (Deploy) > chọn **Tùy chọn triển khai mới** (New deployment).
+2. Ở mục **Chọn loại** (Select type - hình bánh răng), đánh dấu vào **Ứng dụng web** (Web app).
+3. Điền thông tin như sau:
+   - *Bản mô tả*: Ghi chú gì cũng được (vd: Nhận data vòng quay).
+   - *Thực thi dưới dạng* (Execute as): Chọn **Tôi** (Me).
+   - *Những người có quyền truy cập* (Who has access): Chọn **Bất kỳ ai** (Anyone). *(Rất quan trọng, nếu không chọn Anyone thì web không gửi dữ liệu được)*.
+4. Nhấn **Triển khai** (Deploy). 
+   - *Lưu ý: Google sẽ yêu cầu bạn cấp quyền truy cập (Authorize access). Hãy làm theo các bước: Chọn tài khoản Google > Nâng cao (Advanced) > Đi tới dự án (Go to ...).*
+5. Sau khi triển khai xong, bạn sẽ thấy một **URL của ứng dụng web** (Web app URL) bắt đầu bằng `https://script.google.com/macros/s/...`. **Hãy copy link này.**
+
+### Bước 3: Cập nhật lại file `js/main.js`
+Mở file `js/main.js` của bạn, tìm dòng đầu tiên:
+
+```javascript
+const GOOGLE_SCRIPT_URL = 'https://docs.google.com/spreadsheets/d/1PbDwnsHJZZmNVDJ42FTZMYBKgJbPB6IYk0IpvmdZh60/edit?gid=0#gid=0';
+```
+
+Bạn hãy xóa link Sheet cũ và thay bằng link Web App bạn vừa copy ở Bước 2. Nó sẽ trông giống như thế này:
+
+```javascript
+const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw..._LINK_CỦA_BẠN.../exec';
+```
+
+---
+**💡 Về phần logic trong file `main.js` của bạn:**
+Hiện tại đoạn code submit form của bạn (từ dòng 126 đến 180) đã viết rất chuẩn! Bạn đã dùng `fetch` với `mode: 'no-cors'` và truyền body là chuỗi JSON qua. Chỉ cần bạn cập nhật đúng `GOOGLE_SCRIPT_URL` như hướng dẫn trên là dữ liệu sẽ lập tức đổ về file Google Sheet mỗi khi người dùng điền form thành công.
+
+Bạn hãy thử làm theo các bước trên nhé, nếu gặp khó khăn ở đoạn nào hãy báo lại cho mình!
